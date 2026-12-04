@@ -35,9 +35,10 @@ export class Button extends Phaser.GameObjects.Container {
   private bg: Phaser.GameObjects.Graphics;
   private text: Phaser.GameObjects.Text;
   private onPress: () => void = () => {};
-  readonly w: number;
-  readonly h: number;
+  w: number;
+  h: number;
   private color: number;
+  private enabled = true;
 
   constructor(scene: Phaser.Scene, x: number, y: number, width: number, height: number, text: string, color: number = COLORS.pink) {
     super(scene, x, y);
@@ -53,7 +54,9 @@ export class Button extends Phaser.GameObjects.Container {
     this.setInteractive(new Phaser.Geom.Rectangle(width / 2, height / 2, width, height), Phaser.Geom.Rectangle.Contains);
     this.on("pointerover", () => this.draw(true));
     this.on("pointerout", () => this.draw(false));
-    this.on("pointerup", () => this.onPress());
+    this.on("pointerup", () => {
+      if (this.enabled && this.visible) this.onPress();
+    });
     scene.add.existing(this);
   }
 
@@ -65,8 +68,39 @@ export class Button extends Phaser.GameObjects.Container {
     this.bg.lineStyle(3, hover ? 0xffffff : 0xffe7f3, hover ? 1 : 0.6).strokeRoundedRect(1.5, 1.5, this.w - 3, this.h - 3, r);
   }
 
+  /** Change the text; long labels shrink to fit the button. */
   setLabel(text: string) {
-    this.text.setText(text);
+    this.text.setText(text).setScale(1);
+    const room = this.w - 28;
+    if (this.text.width > room) this.text.setScale(room / this.text.width);
+    return this;
+  }
+
+  /** Change the button's size (keeps the text a normal shape). */
+  resize(width: number, height = this.h) {
+    if (width === this.w && height === this.h) return this;
+    this.w = width;
+    this.h = height;
+    this.text.setPosition(width / 2, height / 2);
+    this.setSize(width, height);
+    const hit = this.input?.hitArea as Phaser.Geom.Rectangle | undefined;
+    hit?.setTo(width / 2, height / 2, width, height);
+    this.draw(false);
+    return this.setLabel(this.text.text);
+  }
+
+  setColor(color: number) {
+    if (color !== this.color) {
+      this.color = color;
+      this.draw(false);
+    }
+    return this;
+  }
+
+  /** Disabled buttons are dimmed and ignore taps. */
+  setEnabled(on: boolean) {
+    this.enabled = on;
+    this.setAlpha(on ? 1 : 0.35);
     return this;
   }
 

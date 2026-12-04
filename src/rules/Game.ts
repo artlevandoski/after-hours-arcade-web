@@ -87,6 +87,8 @@ export type Phase =
   | "end"; // game over
 
 export type ActionKind = "play" | "repair" | "unplug";
+/** What the last result was, so the screen can show the right popup (and play the right sound). */
+export type Outcome = "" | "tokens" | "highScore" | "noBeat" | "unplug" | "noise" | "repair";
 export type PendingAction = "" | "change" | "unplug" | "repair" | "pass" | "endMove" | "endRepair";
 
 export interface PlayerState extends Cell {
@@ -126,6 +128,7 @@ export interface GameState {
   selectedCabinet: number;
   pendingAction: PendingAction;
   message: string;
+  outcome: Outcome;
   /** True if the guard hurried at the end of the last round */
   lastNoise: boolean;
   turnsThisRound: number;
@@ -207,6 +210,7 @@ export class Game {
       selectedCabinet: -1,
       pendingAction: "",
       message: "",
+      outcome: "",
       lastNoise: false,
       turnsThisRound: 0,
       setupCandidates: Array.from({ length: playerCount }, (_, i) => i),
@@ -373,10 +377,12 @@ export class Game {
     Object.assign(this.player, s.destination);
     this.add(`${this.player.name} moved to (${this.player.x + 1}, ${this.player.y + 1}).`);
     s.message = "";
+    s.outcome = "";
     if (moved && s.changeMachines.some((c) => c.x === this.player.x && c.y === this.player.y)) {
       this.player.tokens += CHANGE_MACHINE_TOKENS;
       s.dice = [];
       s.message = "You Received 3 Tokens!";
+      s.outcome = "tokens";
       this.add(`${this.player.name} landed on a change machine and gained ${CHANGE_MACHINE_TOKENS} tokens.`);
     }
     s.destination = null;
@@ -403,6 +409,14 @@ export class Game {
     if (s.phase !== "roll" && s.phase !== "move") return;
     s.dice = [];
     s.destination = null;
+    this.startAction(direction, kind);
+  }
+
+  /** Choose an action while facing/choosing (e.g. after cancelling an "are you sure?"). */
+  chooseAction(direction: Direction, kind: ActionKind) {
+    const s = this.state;
+    if (s.phase !== "face" && s.phase !== "action") return;
+    if (!this.currentActions().some((a) => a.direction === direction && a.kind === kind)) return;
     this.startAction(direction, kind);
   }
 
@@ -506,6 +520,7 @@ export class Game {
     }
     this.add(`${p.name} played ${c.name}, rolled ${s.dice.join("+")} = ${total}, and ${outcome}.`);
     s.message = beat ? `NEW HIGH SCORE! ${total}` : `YOUR ROLL: ${total} - ${c.score} HOLDS.`;
+    s.outcome = beat ? "highScore" : "noBeat";
     s.phase = "result";
   }
 
@@ -549,6 +564,7 @@ export class Game {
     this.player.tokens += CHANGE_MACHINE_TOKENS;
     this.add(`${this.player.name} took ${CHANGE_MACHINE_TOKENS} tokens from the change machine.`);
     this.state.message = "You Received 3 Tokens!";
+    this.state.outcome = "tokens";
     this.state.phase = "result";
   }
 
@@ -562,7 +578,9 @@ export class Game {
     c.owner = null;
     s.stats.unplugs++;
     this.add(`${this.player.name} unplugged ${c.name}.`);
-    s.message = this.brokenCount() >= NOISE_THRESHOLD ? "Something's Wrong!\nThe Guard Speeds Up!" : "OUT OF ORDER";
+    const noisy = this.brokenCount() >= NOISE_THRESHOLD;
+    s.message = noisy ? "Something's Wrong!\nThe Guard Speeds Up!" : "OUT OF ORDER";
+    s.outcome = noisy ? "noise" : "unplug";
     s.phase = "result";
   }
 
@@ -583,6 +601,7 @@ export class Game {
     s.selectedCabinet = cabinet;
     this.add(`${this.player.name} called the attendant for ${c.name}; new house score ${c.house}.`);
     s.message = `RESET! NEW HOUSE SCORE: ${c.house}`;
+    s.outcome = "repair";
     s.phase = "repairOffer";
   }
 
@@ -617,7 +636,9 @@ export class Game {
 
   endTurn() {
     const s = this.state;
-    s.current =(s.current + 1) % s.players.length;
+    s.message = "";
+    s.outcome = "";
+    s.current = (s.current + 1) % s.players.length;
     s.turnsThisRound++;
     if (s.turnsThisRound < s.players.length) {
       s.phase = "handoff";

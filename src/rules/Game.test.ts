@@ -45,9 +45,17 @@ function playRandomGame(players: number, seed: number) {
         break;
       }
       case "face": g.face(g.cabinetDirections()[0]); break;
-      case "action": g.confirm("pass"); g.resolveConfirm(); break;
+      case "action": {
+        const acts = g.currentActions();
+        if (acts.length && pick.int(2)) { const a = acts[pick.int(acts.length)]; g.chooseAction(a.direction, a.kind); }
+        else { g.confirm("pass"); g.resolveConfirm(); }
+        break;
+      }
       case "rollPlay": g.play(); break;
-      case "confirm": g.resolveConfirm(); break;
+      case "confirm":
+        if (s.pendingAction !== "endMove" && s.pendingAction !== "endRepair" && pick.int(4) === 0) g.cancelConfirm();
+        else g.resolveConfirm();
+        break;
       case "result": g.confirmResult(); break;
       case "repairOffer": if (pick.int(2)) g.playAfterRepair(); else { g.endAfterRepair(); g.resolveConfirm(); } break;
       case "handoff": g.confirmHandoff(); break;
@@ -85,6 +93,36 @@ describe("After Hours Arcade rules", () => {
     g.rollSetup();
     const copy = Game.fromJSON(JSON.parse(JSON.stringify(g.toJSON())), seededRng(9));
     expect(copy.state).toEqual(g.state);
+  });
+
+  it("reports outcomes and lets you pick again after cancelling", () => {
+    const g = new Game(2, [], seededRng(3), 0);
+    const s = g.state;
+    // Put player 1 below a top cabinet's front with plenty of tokens
+    const cab = s.cabinets.findIndex((c) => c.y === 1);
+    const c = s.cabinets[cab];
+    s.phase = "roll";
+    s.current = 0;
+    Object.assign(s.players[0], { x: c.x, y: 3, entered: true, tokens: 10 });
+    Object.assign(s.players[1], { x: 0, y: 0, entered: true });
+    g.actHere("N", "play");
+    expect(s.phase).toBe("rollPlay");
+    g.play();
+    expect(["highScore", "noBeat"]).toContain(s.outcome);
+    g.confirmResult();
+    expect(s.outcome).toBe("");
+
+    // Player 2 goes behind the cabinet, asks to unplug, cancels, then chooses again
+    Object.assign(s.players[1], { x: c.x, y: 0 });
+    g.confirmHandoff();
+    g.actHere("S", "unplug");
+    expect(s.phase).toBe("confirm");
+    g.cancelConfirm();
+    expect(s.phase).toBe("action");
+    g.chooseAction("S", "unplug");
+    g.resolveConfirm();
+    expect(s.outcome).toBe("unplug");
+    expect(s.cabinets[cab].broken).toBe(true);
   });
 
   it("plays 300 random games to the end without getting stuck", () => {
