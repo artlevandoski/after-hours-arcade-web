@@ -1,0 +1,62 @@
+{
+  "name": "wide",
+  "width": 1920,
+  "height": 1080,
+  "items": {
+    "board": {
+      "x": 20,
+      "y": 115,
+      "scale": 1
+    },
+    "player1": {
+      "x": 20,
+      "y": 14,
+      "scale": 1
+    },
+    "player2": {
+      "x": 835,
+      "y": 14,
+      "scale": 1
+    },
+    "player3": {
+      "x": 20,
+      "y": 978,
+      "scale": 1
+    },
+    "player4": {
+      "x": 835,
+      "y": 978,
+      "scale": 1
+    },
+    "logo": {
+      "x": 1390,
+      "y": 6,
+      "scale": 0.44
+    },
+    "round": {
+      "x": 1390,
+      "y": 290,
+      "scale": 0.5
+    },
+    "patrol": {
+      "x": 1290,
+      "y": 415,
+      "scale": 1
+    },
+    "dice": {
+      "x": 1290,
+      "y": 765,
+      "scale": 1
+    },
+    "actions": {
+      "x": 1290,
+      "y": 885,
+      "scale": 1
+    },
+    "status": {
+      "x": 1290,
+      "y": 995,
+      "scale": 1
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "officer-idle": {
+    "frameWidth": 256,
+    "frameHeight": 256,
+    "frames": 9,
+    "delayMs": 130
+  },
+  "officer": {
+    "frameWidth": 256,
+    "frameHeight": 256,
+    "frames": 9,
+    "delayMs": 130
+  }
+}

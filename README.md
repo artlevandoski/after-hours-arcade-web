@@ -1,0 +1,37 @@
+# After Hours Arcade: Web Edition
+
+The online version of After Hours Arcade, built with Phaser, Vite and TypeScript.
+
+## Run it
+
+1. Install [Node.js](https://nodejs.org) (LTS version).
+2. Open this folder in VS Code, then open a terminal (**Terminal → New Terminal**).
+3. First time only: `npm install`
+4. Start the game: `npm run dev`. Your browser opens to http://localhost:5173.
+
+To try it on an iPad or phone on the same Wi-Fi, run `npm run dev:lan` and open the **Network** address it prints.
+
+## Arrange the screen (layout editor)
+
+With the game running, press **E**.
+
+| Do this | To |
+|---|---|
+| Click + drag | Move a piece |
+| Mouse wheel or `+` / `-` | Resize (hold Shift for small steps) |
+| Arrow keys | Nudge 1 px (Shift = 10 px) |
+| Tab / Shift+Tab | Select next / previous piece |
+| H | Hide / show the selected piece in this layout |
+| G | Grid with snapping |
+| L | Switch between the **wide** (PC/TV) and **square** (iPad) layouts |
+| Ctrl+Z | Undo |
+| Ctrl+S or SAVE | Save to `src/layout/wide.json` and `square.json` |
+| E | Leave edit mode |
+
+Press **D** (outside edit mode) to load a different sample game.
+
+After saving, commit the layout files in Sourcetree.
+
+## More
+
+See `CLAUDE.md` for the rules, project structure and roadmap.
