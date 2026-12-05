@@ -708,8 +708,17 @@ export class TableScene extends Phaser.Scene {
       case "enter":
         return [{ label: "ENTER ARCADE", color: COLORS.pink, run: () => g.enterArcade(), enabled: g.canEnter() }];
       case "roll":
-      case "move":
         return fromActions(g.currentActions(), (d, k) => g.actHere(d, k));
+      case "move": {
+        // CANCEL MOVE: stay where you are (a move of 0), then play here or end the turn.
+        // It does not undo the roll, so nobody can re-roll for a better number.
+        const o = s.moveOrigin;
+        const canStay = g.reachable().some((c) => c.x === o.x && c.y === o.y);
+        return [
+          ...fromActions(g.currentActions(), (d, k) => g.actHere(d, k)),
+          ...(canStay ? [{ label: "CANCEL MOVE", color: NEUTRAL, run: () => g.move(o.x, o.y) }] : []),
+        ];
+      }
       case "moveConfirm":
         return [
           ...fromActions(g.destinationActions(), (d, k) => g.moveAndAct(d, k)),
@@ -942,7 +951,10 @@ export class TableScene extends Phaser.Scene {
       case "setupFirst": return s.setupNotice.toUpperCase();
       case "enter": return `${I}: ENTER THE ARCADE`;
       case "roll": return this.match.currentActions().length ? `${I}: ROLL TO MOVE, OR ACT HERE` : `${I}: ROLL TO MOVE`;
-      case "move": return `${I}: MOVE UP TO ${s.moveLimit} - TAP A SQUARE`;
+      case "move":
+        return this.match.currentActions().length
+          ? `${I}: MOVE UP TO ${s.moveLimit}, OR USE A MACHINE HERE`
+          : `${I}: MOVE UP TO ${s.moveLimit} - TAP A SQUARE`;
       case "moveConfirm": return this.match.destinationActions().length ? `${I}: USE A MACHINE OR END TURN` : `${I}: END TURN HERE?`;
       case "face":
       case "action": return `${I}: CHOOSE AN ACTION`;
