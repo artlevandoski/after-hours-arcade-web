@@ -50,6 +50,7 @@ src/layout/            LayoutManager + wide.json (1920x1080) + square.json (1440
 src/editor/            In-game layout editor (dev only)
 src/scenes/            PreloadScene (loading) and TableScene (main screen)
 src/ui/widgets.ts      Panel, Button, label, dice drawing helpers
+src/ui/Popup.ts        Message popup (setup, confirms, results, handoff, game over)
 src/demo/demoGame.ts   Sample mid-game state for the layout stage
 vite-plugins/          layoutSave: dev-only endpoint the editor uses to write layout JSON
 ```
@@ -87,7 +88,8 @@ Ported from the Boardflight playtest build, which matches the "How to Play (upda
   - **Call Attendant** (at a broken cabinet's front, 1 token): fixed with a new house score (base + new d6). You may then play it if you can afford it.
 - **End of round**: the guard moves 1 space on the 16-space patrol track, 2 if **2+ cabinets are broken** ("noise").
 - **Game end**: after the round played with the guard on space 16, or immediately if noise pushes the guard onto 16.
-- **Scoring**: points for each working cabinet you hold (1/2/3 by tier). Ties are broken by most tokens left, then highest single score held.
+- **Tokens**: after setup, the only way to get tokens is **landing** on a change machine (+3). There is no "take tokens" action (confirmed by Arthur).
+- **Scoring**: points for each working cabinet you hold (1/2/3 by tier, confirmed by Arthur). Ties are broken by most tokens left, then highest single score held.
 
 ### Engine flow (phases)
 
@@ -95,16 +97,16 @@ Ported from the Boardflight playtest build, which matches the "How to Play (upda
 
 ### Open rules questions (ask Arthur, don't guess)
 
-- The older How to Play screen says "1 point per cabinet; Premium is worth 2". The updated screen and the engine use 1/2/3 by tier. The engine currently follows the **updated** version.
 - "Face" step: on the Board console, players physically turned their piece. On screen, choosing an action button implies facing. Confirm this is acceptable.
 - What happens if someone stands on the entrance when a player hasn't entered yet (after round 1)? Probably can't happen, since everyone enters in round 1.
-- `change()` (take 3 tokens as an *action*) exists in the engine but no UI path leads to it; tokens come from landing on change machines. Confirm.
+
+Settled: scoring is 1/2/3 by tier; tokens only come from landing on change machines (the old `change()` action was removed). Both How to Play images still show "Change Machine: Take 3 tokens" as an action; the game covers that box with corrected text until the art is updated.
 
 ## Roadmap
 
 - [x] **Phase 0: Setup.** Project, optimized art (36 MB → ~4 MB), rules engine ported with tests, layout system and editor, wide + square layouts, sample game.
-- [ ] **Phase 1: Layout.** Arthur arranges both layouts with the editor. Add any missing pieces: title screen, player-count select, initials entry (art exists: `after-hours-arcade-title-*.webp`, `initials-player-*.webp`), How to Play screen, high score / out of order popups (`high-score-wordmark`, `out-of-order-wordmark`), game-over screen.
-- [ ] **Phase 2: Playable on one screen.** Wire TableScene to the real `Game`: tap the dice/ROLL, tap highlighted squares to move, action buttons from `currentActions()` / `destinationActions()`, confirm dialogs, dice roll animation, sounds (`dice-roll`, `tokens-received`, `machine-unplugged`, `new-high-score`), round/guard animations, game-over results. Pass-and-play on one device first.
+- [x] **Phase 1: Layout.** Both layouts arranged. Title screen (`title-2-to-4` art; tapping a player count also unlocks iPhone audio), initials entry (on-screen keyboard + real keyboard, remembers last initials, no duplicates), How to Play (from the title or the in-game "?" button), high score / out of order popups, game-over screen. Still to do: Arthur places the new pieces (title, initials, rules, help, popup) in the square layout; update the How to Play art (Change Machine box). `after-hours-arcade-title-screen.webp` (PLAYER 1-4 buttons) is unused, probably for online seat choice.
+- [x] **Phase 2: Playable on one screen.** Done as pass-and-play with auto-save. Remaining polish after device testing. Wire TableScene to the real `Game`: tap the dice/ROLL, tap highlighted squares to move, action buttons from `currentActions()` / `destinationActions()`, confirm dialogs, dice roll animation, sounds (`dice-roll`, `tokens-received`, `machine-unplugged`, `new-high-score`), round/guard animations, game-over results. Pass-and-play on one device first.
 - [ ] **Phase 3: Online.** Cloudflare Worker + Durable Object room (partyserver) running `Game` on the server. Create/join room by code or link, seat and robot selection, server-side dice, broadcast state after each action, **automatic reconnect to your seat** (phones drop the connection when they sleep or switch apps), host leaves/rejoins, idle room cleanup.
 - [ ] **Phase 4: Publish.** Cloudflare Pages for the client, Workers for rooms, custom domain, "Add to Home Screen" icon/manifest, basic analytics on games played.
 

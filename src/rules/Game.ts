@@ -89,7 +89,7 @@ export type Phase =
 export type ActionKind = "play" | "repair" | "unplug";
 /** What the last result was, so the screen can show the right popup (and play the right sound). */
 export type Outcome = "" | "tokens" | "highScore" | "noBeat" | "unplug" | "noise" | "repair";
-export type PendingAction = "" | "change" | "unplug" | "repair" | "pass" | "endMove" | "endRepair";
+export type PendingAction = "" | "unplug" | "repair" | "pass" | "endMove" | "endRepair";
 
 export interface PlayerState extends Cell {
   name: string; // "Player 1"
@@ -369,7 +369,10 @@ export class Game {
     s.phase = "move";
   }
 
-  /** Lock in the destination. Landing on (not starting on) a change machine gives 3 tokens. */
+  /**
+   * Lock in the destination. Landing on (not starting on) a change machine gives 3 tokens.
+   * This is the ONLY way to get tokens after setup (Arthur, Dec 2026) - there is no "take tokens" action.
+   */
   finishMove(wantsToAct = false) {
     const s = this.state;
     if (s.phase !== "moveConfirm" || !s.destination) return;
@@ -535,8 +538,6 @@ export class Game {
     const s = this.state;
     if (s.phase !== "confirm") return;
     switch (s.pendingAction) {
-      case "change":
-        return this.change();
       case "unplug":
         return this.unplug(s.selectedCabinet);
       case "repair":
@@ -556,16 +557,6 @@ export class Game {
     const s = this.state;
     if (s.phase !== "confirm") return;
     s.phase = s.pendingAction === "endMove" ? "moveConfirm" : s.pendingAction === "endRepair" ? "repairOffer" : "action";
-  }
-
-  /** Take 3 tokens from a change machine. */
-  change() {
-    this.state.dice = [];
-    this.player.tokens += CHANGE_MACHINE_TOKENS;
-    this.add(`${this.player.name} took ${CHANGE_MACHINE_TOKENS} tokens from the change machine.`);
-    this.state.message = "You Received 3 Tokens!";
-    this.state.outcome = "tokens";
-    this.state.phase = "result";
   }
 
   /** Pull the plug from behind a cabinet: wipes its score; broken until fixed. */

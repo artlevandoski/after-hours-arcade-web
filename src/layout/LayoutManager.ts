@@ -42,6 +42,11 @@ export interface Registered {
   locked: boolean;
   /** Friendly name shown in the editor */
   label: string;
+  /**
+   * For pieces the game shows and hides (popup, menu screens): returns false while hidden,
+   * so the editor doesn't grab them by clicking. Tab still reaches them.
+   */
+  shownWhen?: () => boolean;
 }
 
 export const LAYOUTS: Record<LayoutName, LayoutFile> = {
@@ -81,13 +86,13 @@ export class LayoutManager {
     id: string,
     obj: Placeable,
     size: { width: number; height: number },
-    opts: { locked?: boolean; label?: string; defaults?: Partial<LayoutItem> } = {},
+    opts: { locked?: boolean; label?: string; defaults?: Partial<LayoutItem>; shownWhen?: () => boolean } = {},
   ) {
     for (const name of Object.keys(this.data) as LayoutName[]) {
       const items = this.data[name].items;
       if (!items[id]) items[id] = { x: 0, y: 0, scale: 1, ...opts.defaults };
     }
-    this.items.push({ id, obj, width: size.width, height: size.height, locked: !!opts.locked, label: opts.label ?? id });
+    this.items.push({ id, obj, width: size.width, height: size.height, locked: !!opts.locked, label: opts.label ?? id, shownWhen: opts.shownWhen });
     this.applyOne(id);
   }
 

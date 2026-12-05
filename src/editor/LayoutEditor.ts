@@ -33,6 +33,8 @@ interface Snapshot {
 
 export class LayoutEditor {
   active = false;
+  /** Set by the game while someone types (initials), so letter keys don't open the editor */
+  typing = false;
   private selected: Registered | null = null;
   private hover: Registered | null = null;
   private drag: { px: number; py: number; x: number; y: number } | null = null;
@@ -141,7 +143,9 @@ export class LayoutEditor {
   }
 
   private hit(x: number, y: number): Registered | null {
-    const list = this.layout.items.filter((r) => !r.locked && this.layout.get(r.id).visible !== false);
+    const list = this.layout.items.filter(
+      (r) => !r.locked && this.layout.get(r.id).visible !== false && (!r.shownWhen || r.shownWhen()),
+    );
     for (let i = list.length - 1; i >= 0; i--) {
       if (this.bounds(list[i]).contains(x, y)) return list[i];
     }
@@ -211,7 +215,8 @@ export class LayoutEditor {
     const k = e.key;
     const ctrl = e.ctrlKey || e.metaKey;
     if (k === "e" || k === "E") {
-      if (!ctrl) this.toggle();
+      // Skip while typing initials (defaultPrevented = the game already used this key)
+      if (!ctrl && !((this.typing || e.defaultPrevented) && !this.active)) this.toggle();
       return;
     }
     if (!this.active) return;
@@ -322,6 +327,7 @@ export class LayoutEditor {
 
     for (const r of this.layout.items) {
       if (r.locked) continue;
+      if (r.shownWhen && !r.shownWhen() && r !== this.selected) continue;
       const b = this.bounds(r);
       const hidden = this.layout.get(r.id).visible === false;
       g.lineStyle(2, hidden ? 0xff3f6a : 0xffffff, hidden ? 0.5 : 0.22).strokeRectShape(b);

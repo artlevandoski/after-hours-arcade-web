@@ -33,9 +33,12 @@ export class PreloadScene extends Phaser.Scene {
       "high-score-wordmark",
       "out-of-order-wordmark",
       "your-score",
+      "after-hours-arcade-title-2-to-4",
     ];
     for (const key of images) this.load.image(key, `${key}.webp`);
     for (let i = 1; i <= 4; i++) this.load.image(`player-${i}`, `player-${i}.webp`);
+    for (let i = 1; i <= 4; i++) this.load.image(`initials-player-${i}`, `initials-player-${i}.webp`);
+    this.load.image("how-to-play-scoring", "how-to-play/how-to-play-scoring.webp");
     for (let i = 1; i <= 16; i++) this.load.image(`round-${i}`, `round-${i}.webp`);
     for (const n of [1, 2, 3, 4, 5, 6, 7, 8, 16]) this.load.image(`storefront-${n}`, `storefront-${n}.webp`);
     for (const c of CABINETS) this.load.image(`cab-${c.art}`, `arcade-machines/${c.art}.webp`);

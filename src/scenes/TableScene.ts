@@ -14,6 +14,11 @@
 // Positions INSIDE a piece (e.g. where the token count sits inside a player panel) are
 // fixed in this file.
 //
+// Screens before the game (each is a full-screen layout piece built from Arthur's art):
+//   title     after-hours-arcade-title-2-to-4: tap 2 / 3 / 4 PLAYERS (also unlocks iPhone audio)
+//   initials  initials-player-N: each player types up to 3 letters
+//   rules     how-to-play-scoring (reachable from the title and the "?" button in game)
+//
 // Dev keys (npm run dev only): E = layout editor, D = load a sample game.
 
 import * as Phaser from "phaser";
@@ -31,7 +36,16 @@ const PANEL_H = 88;
 const SIDE_W = 600;
 
 const SAVE_KEY = "aha-pass-and-play";
-const DEFAULT_INITIALS = ["P1", "P2", "P3", "P4"];
+const INITIALS_KEY = "aha-last-initials";
+const SCREEN_W = 1920;
+const SCREEN_H = 1080;
+/** Where the 2 / 3 / 4 PLAYERS buttons are drawn in the title art (art pixels) */
+const COUNT_BUTTONS = [
+  { players: 2, x: 340, y: 748, w: 398, h: 180, color: 0xff67bb },
+  { players: 3, x: 762, y: 748, w: 398, h: 180, color: 0x92ed9a },
+  { players: 4, x: 1184, y: 748, w: 398, h: 180, color: 0xffaa66 },
+];
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 const ARROW: Record<Direction, string> = { N: "▲", S: "▼", E: "▶", W: "◀" };
 const VERB: Record<ActionKind, string> = { play: "PLAY", unplug: "PULL PLUG", repair: "ATTENDANT" };
@@ -81,9 +95,12 @@ export class TableScene extends Phaser.Scene {
   demoSeed = 1;
   editor?: LayoutEditor;
 
-  /** "menu" = choosing players / continuing; "game" = playing */
-  private screen: "menu" | "game" = "menu";
-  private menuStep: "resume" | "count" = "count";
+  /** Which full screen is showing; "game" = the table */
+  private screen: "title" | "initials" | "rules" | "game" = "title";
+  /** Where BACK on the rules screen goes */
+  private rulesFrom: "title" | "game" = "title";
+  /** Initials entry in progress */
+  private entry = { players: 2, index: 0, done: [] as string[], text: "", suggested: false };
   /** True while the dice tumble (input waits, results show afterwards) */
   private rolling = false;
   /** New-round announcement (screen only, not part of the rules) */
@@ -112,6 +129,20 @@ export class TableScene extends Phaser.Scene {
   private statusText!: Phaser.GameObjects.Text;
   private dim!: Phaser.GameObjects.Rectangle;
   private popup!: Popup;
+  private helpInner!: Button;
+  private backdrop!: Phaser.GameObjects.Rectangle;
+  private titleInner!: Phaser.GameObjects.Container;
+  private titleGlow!: Phaser.GameObjects.Graphics;
+  private howButton!: Button;
+  private continueButton!: Button;
+  private initialsInner!: Phaser.GameObjects.Container;
+  private initialsArt!: Phaser.GameObjects.Image;
+  private initialsSlots!: Phaser.GameObjects.Graphics;
+  private initialsLetters: Phaser.GameObjects.Text[] = [];
+  private initialsHint!: Phaser.GameObjects.Text;
+  private initialsOk!: Button;
+  private rulesInner!: Phaser.GameObjects.Container;
+  private rulesMenuButton!: Button;
 
   constructor() {
     super("table");
@@ -131,13 +162,31 @@ export class TableScene extends Phaser.Scene {
     this.buildDice();
     this.buildActions();
     this.buildStatus();
+    this.buildHelpButton();
+    this.backdrop = this.add.rectangle(0, 0, SCREEN_W, SCREEN_H, 0x07060d, 1).setOrigin(0);
+    this.buildTitle();
+    this.buildInitials();
+    this.buildRules();
     this.buildPopup();
     this.fitBackground();
 
-    // Start on the menu with a sample game in the background
+    // Start on the title screen (a sample game sits behind it)
     this.match = makeDemoGame(this.demoSeed);
-    this.menuStep = this.loadSave() ? "resume" : "count";
     this.refresh();
+
+    // Typing initials on a real keyboard. A plain browser listener (not Phaser's, which
+    // batches keys once per frame) so fast typing arrives in order.
+    const onType = (e: KeyboardEvent) => {
+      if (this.screen !== "initials" || this.editor?.active || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^[a-z]$/i.test(e.key)) this.typeLetter(e.key.toUpperCase());
+      else if (e.key === "Backspace") this.typeLetter("DEL");
+      else if (e.key === "Enter") this.confirmInitials();
+      else if (e.key === "Escape") this.initialsBack();
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onType);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener("keydown", onType));
 
     this.input.on("pointerup", (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => this.onBoardTap(p, over));
 
@@ -146,8 +195,8 @@ export class TableScene extends Phaser.Scene {
 
     if (import.meta.env.DEV) {
       // D: load a different sample game (to check the layout with other states)
-      this.input.keyboard?.on("keydown-D", () => {
-        if (this.editor?.active) return;
+      this.input.keyboard?.on("keydown-D", (e: KeyboardEvent) => {
+        if (this.editor?.active || this.screen === "initials" || e.defaultPrevented) return;
         this.demoSeed++;
         this.match = makeDemoGame(this.demoSeed, 2 + (this.demoSeed % 3));
         this.screen = "game";
@@ -177,6 +226,7 @@ export class TableScene extends Phaser.Scene {
     const s = Math.max(width / this.bg.width, height / this.bg.height);
     this.bg.setPosition(width / 2, height / 2).setScale(s);
     this.dim?.setSize(width, height);
+    this.backdrop?.setSize(width, height);
   }
 
   // ---------- Build: one function per layout item ----------
@@ -317,13 +367,235 @@ export class TableScene extends Phaser.Scene {
     const outer = this.add.container(0, 0);
     this.popup = new Popup(this);
     outer.add(this.popup);
-    this.layout.register("popup", outer, { width: POPUP_W, height: POPUP_H }, { label: "Popup (messages)" });
+    this.layout.register("popup", outer, { width: POPUP_W, height: POPUP_H }, {
+      label: "Popup (messages)",
+      shownWhen: () => this.popup.visible,
+    });
+  }
+
+  /** Small "?" button in the game that opens How to Play */
+  private buildHelpButton() {
+    const outer = this.add.container(0, 0);
+    this.helpInner = new Button(this, 0, 0, 84, 84, "?", 0x6a3fd0).onClick(() => this.openRules("game"));
+    outer.add(this.helpInner);
+    this.layout.register("help", outer, { width: 84, height: 84 }, { label: "How to Play button (?)" });
+  }
+
+  /** Title screen: the 2 / 3 / 4 PLAYERS buttons are part of the art; invisible zones sit on them. */
+  private buildTitle() {
+    const outer = this.add.container(0, 0);
+    const inner = this.add.container(0, 0);
+    this.titleInner = inner;
+    inner.add(this.add.image(0, 0, "after-hours-arcade-title-2-to-4").setOrigin(0));
+    this.titleGlow = this.add.graphics();
+    inner.add(this.titleGlow);
+    for (const b of COUNT_BUTTONS) {
+      const zone = this.add.zone(b.x, b.y, b.w, b.h).setOrigin(0).setInteractive({ useHandCursor: true });
+      zone.on("pointerover", () => {
+        this.titleGlow.clear().lineStyle(10, b.color, 1).strokeRoundedRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8, 22);
+      });
+      zone.on("pointerout", () => this.titleGlow.clear());
+      zone.on("pointerup", () => {
+        if (!this.editor?.active && this.screen === "title") this.chooseCount(b.players);
+      });
+      inner.add(zone);
+    }
+    this.howButton = new Button(this, 0, 958, 380, 86, "HOW TO PLAY", NEUTRAL).onClick(() => this.openRules("title"));
+    this.continueButton = new Button(this, 980, 958, 380, 86, "CONTINUE GAME").onClick(() => this.resumeGame());
+    inner.add([this.howButton, this.continueButton]);
+    outer.add(inner);
+    this.layout.register("title", outer, { width: SCREEN_W, height: SCREEN_H }, {
+      label: "Title screen",
+      shownWhen: () => inner.visible,
+    });
+  }
+
+  /** Initials entry: 3 letter boxes and an on-screen keyboard (a real keyboard works too). */
+  private buildInitials() {
+    const outer = this.add.container(0, 0);
+    const inner = this.add.container(0, 0);
+    this.initialsInner = inner;
+    this.initialsArt = this.add.image(0, 0, "initials-player-1").setOrigin(0);
+    this.initialsSlots = this.add.graphics();
+    inner.add([this.initialsArt, this.initialsSlots]);
+    for (let i = 0; i < 3; i++) {
+      const t = this.add
+        .text(705 + i * 180 + 75, 380 + 75, "", { fontFamily: FONT, fontSize: "110px", fontStyle: "bold", color: "#ffffff" })
+        .setOrigin(0.5);
+      this.initialsLetters.push(t);
+      inner.add(t);
+    }
+    // Keyboard: A-Z and DEL in 3 rows of 9
+    const keys = [...LETTERS, "DEL"];
+    const kw = 130;
+    const kh = 100;
+    const gap = 12;
+    const left = (SCREEN_W - (9 * kw + 8 * gap)) / 2;
+    keys.forEach((k, i) => {
+      const b = new Button(this, left + (i % 9) * (kw + gap), 570 + Math.floor(i / 9) * (kh + gap), kw, kh, k, k === "DEL" ? 0x6a3fd0 : NEUTRAL);
+      b.onClick(() => this.typeLetter(k));
+      inner.add(b);
+    });
+    const right = left + 9 * kw + 8 * gap;
+    const back = new Button(this, left, 920, 300, 95, "BACK", NEUTRAL).onClick(() => this.initialsBack());
+    this.initialsOk = new Button(this, right - 300, 920, 300, 95, "OK").onClick(() => this.confirmInitials());
+    this.initialsHint = this.add
+      .text(SCREEN_W / 2, 968, "", { fontFamily: FONT, fontSize: "30px", fontStyle: "bold", color: "#ff67bb", align: "center" })
+      .setOrigin(0.5);
+    inner.add([back, this.initialsOk, this.initialsHint]);
+    outer.add(inner);
+    this.layout.register("initials", outer, { width: SCREEN_W, height: SCREEN_H }, {
+      label: "Initials screen",
+      shownWhen: () => inner.visible,
+    });
+  }
+
+  /** How to Play, from Arthur's art. */
+  private buildRules() {
+    const outer = this.add.container(0, 0);
+    const inner = this.add.container(0, 0);
+    this.rulesInner = inner;
+    inner.add(this.add.image(0, 0, "how-to-play-scoring").setOrigin(0));
+    // The art still shows "Change Machine: Take 3 tokens" as an action. Tokens only come from
+    // LANDING on one, so cover that line until the art is updated.
+    const patchBox = this.add.graphics();
+    patchBox.fillStyle(0x201a31, 1).fillRect(690, 478, 515, 86);
+    const patchText = this.add.text(698, 484, "Land on one by moving: +3 tokens.\nThe only way to get more tokens.", {
+      fontFamily: FONT,
+      fontSize: "27px",
+      color: "#ffffff",
+      lineSpacing: 6,
+    });
+    const back = new Button(this, 1580, 60, 240, 90, "BACK").onClick(() => this.closeRules());
+    this.rulesMenuButton = new Button(this, 1290, 60, 270, 90, "MAIN MENU", NEUTRAL).onClick(() => this.goTitle());
+    inner.add([patchBox, patchText, back, this.rulesMenuButton]);
+    outer.add(inner);
+    this.layout.register("rules", outer, { width: SCREEN_W, height: SCREEN_H }, {
+      label: "How to Play screen",
+      shownWhen: () => inner.visible,
+    });
+  }
+
+  // ---------- Title, initials and rules screens ----------
+
+  private goTitle() {
+    this.screen = "title";
+    this.refresh();
+  }
+
+  private openRules(from: "title" | "game") {
+    if (this.editor?.active || this.rolling) return;
+    this.rulesFrom = from;
+    this.screen = "rules";
+    this.refresh();
+  }
+
+  private closeRules() {
+    this.screen = this.rulesFrom;
+    this.refresh();
+  }
+
+  private lastInitials(): string[] {
+    try {
+      const v = JSON.parse(localStorage.getItem(INITIALS_KEY) ?? "[]");
+      return Array.isArray(v) ? v.map(String) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private chooseCount(players: number) {
+    const text = this.lastInitials()[0] ?? "";
+    this.entry = { players, index: 0, done: [], text, suggested: !!text };
+    this.screen = "initials";
+    this.refresh();
+  }
+
+  private typeLetter(k: string) {
+    const e = this.entry;
+    // Last game's initials are only a suggestion: typing replaces them
+    if (e.suggested) e.text = k === "DEL" ? e.text.slice(0, -1) : "";
+    e.suggested = false;
+    if (k === "DEL") e.text = e.text.slice(0, -1);
+    else if (e.text.length < 3) e.text += k;
+    this.refresh();
+  }
+
+  /** Initials already used by an earlier player, or "" */
+  private initialsTakenBy(): number {
+    return this.entry.done.indexOf(this.entry.text);
+  }
+
+  private confirmInitials() {
+    const e = this.entry;
+    if (!e.text || this.initialsTakenBy() >= 0) return;
+    e.done.push(e.text);
+    e.index++;
+    if (e.index < e.players) {
+      e.text = this.lastInitials()[e.index] ?? "";
+      if (e.done.includes(e.text)) e.text = "";
+      e.suggested = !!e.text;
+      return this.refresh();
+    }
+    try {
+      localStorage.setItem(INITIALS_KEY, JSON.stringify(e.done));
+    } catch {
+      /* not saved; fine */
+    }
+    this.startGame(e.players, e.done);
+  }
+
+  private initialsBack() {
+    const e = this.entry;
+    if (e.index === 0) return this.goTitle();
+    e.index--;
+    e.text = e.done.pop() ?? "";
+    e.suggested = false;
+    this.refresh();
+  }
+
+  /** Show the right full screen (or none) and fill in its parts. */
+  private renderScreens() {
+    const on = this.screen;
+    this.backdrop.setVisible(on !== "game");
+    this.titleInner.setVisible(on === "title");
+    this.initialsInner.setVisible(on === "initials");
+    this.rulesInner.setVisible(on === "rules");
+    this.helpInner.setVisible(on === "game");
+    if (this.editor) this.editor.typing = on === "initials";
+
+    if (on === "title") {
+      const canContinue = !!this.loadSave();
+      this.continueButton.setVisible(canContinue);
+      this.howButton.setX(canContinue ? 560 : (SCREEN_W - 380) / 2);
+    }
+    if (on === "rules") this.rulesMenuButton.setVisible(this.rulesFrom === "game");
+
+    if (on === "initials") {
+      const e = this.entry;
+      const color = PLAYER_COLORS[e.index];
+      this.initialsArt.setTexture(`initials-player-${e.index + 1}`);
+      const g = this.initialsSlots.clear();
+      for (let i = 0; i < 3; i++) {
+        const x = 705 + i * 180;
+        const active = i === Math.min(e.text.length, 2) && e.text.length < 3;
+        g.fillStyle(0x1c152b, 1).fillRoundedRect(x, 380, 150, 150, 18);
+        g.lineStyle(active ? 8 : 4, color, active ? 1 : 0.55).strokeRoundedRect(x, 380, 150, 150, 18);
+        this.initialsLetters[i].setText(e.text[i] ?? "").setColor(PLAYER_CSS[e.index]).setAlpha(e.suggested ? 0.55 : 1);
+      }
+      const taken = this.initialsTakenBy();
+      this.initialsOk.setEnabled(e.text.length > 0 && taken < 0);
+      this.initialsHint.setText(
+        taken >= 0 ? `PLAYER ${taken + 1} ALREADY USES ${e.text}` : e.suggested ? "TYPE TO CHANGE, OK TO KEEP" : "1 TO 3 LETTERS",
+      );
+      this.initialsHint.setColor(taken >= 0 ? "#ff67bb" : "#9a8bb8");
+    }
   }
 
   // ---------- Starting, saving and running the game ----------
 
-  private startGame(players: number) {
-    this.match = new Game(players, DEFAULT_INITIALS.slice(0, players), cryptoRng);
+  private startGame(players: number, initials: string[]) {
+    this.match = new Game(players, initials, cryptoRng);
     this.screen = "game";
     this.announce = null;
     this.seen = null;
@@ -458,28 +730,7 @@ export class TableScene extends Phaser.Scene {
 
   private popupContent(s: GameState): PopupContent | null {
     const g = this.match;
-    if (this.screen === "menu") {
-      if (this.menuStep === "resume") {
-        return {
-          art: "after-hours-arcade-logo",
-          artHeight: 190,
-          title: "WELCOME BACK",
-          body: "A game is in progress on this device.",
-          buttons: [
-            { label: "CONTINUE", onPress: () => this.resumeGame() },
-            { label: "NEW GAME", color: NEUTRAL, onPress: () => this.toMenu("count") },
-          ],
-        };
-      }
-      return {
-        art: "after-hours-arcade-logo",
-        artHeight: 190,
-        title: "HOW MANY PLAYERS?",
-        body: "Pass and play on this device.",
-        buttons: [2, 3, 4].map((n) => ({ label: `${n} PLAYERS`, onPress: () => this.startGame(n) })),
-      };
-    }
-    if (this.rolling) return null;
+    if (this.screen !== "game" || this.rolling) return null;
 
     const me = s.players[s.current];
     const myColor = PLAYER_CSS[s.current];
@@ -659,8 +910,8 @@ export class TableScene extends Phaser.Scene {
           body: "SECURITY! EVERYBODY OUT!\n\n" + rows.join("\n"),
           table: true,
           buttons: [
-            ok("PLAY AGAIN", () => this.startGame(s.players.length)),
-            ok("MENU", () => this.toMenu("count"), NEUTRAL),
+            ok("PLAY AGAIN", () => this.startGame(s.players.length, s.players.map((p) => p.initials))),
+            ok("MAIN MENU", () => this.goTitle(), NEUTRAL),
           ],
         };
       }
@@ -671,7 +922,7 @@ export class TableScene extends Phaser.Scene {
 
   private resumeGame() {
     const state = this.loadSave();
-    if (!state) return this.toMenu("count");
+    if (!state) return this.goTitle();
     this.match = Game.fromJSON(state, cryptoRng);
     this.screen = "game";
     this.announce = null;
@@ -679,14 +930,8 @@ export class TableScene extends Phaser.Scene {
     this.refresh();
   }
 
-  private toMenu(step: "resume" | "count") {
-    this.screen = "menu";
-    this.menuStep = step;
-    this.refresh();
-  }
-
   private statusLine(s: GameState): string {
-    if (this.screen === "menu") return "CHOOSE PLAYERS TO START";
+    if (this.screen !== "game") return "";
     const me = s.players[s.current];
     const I = me.initials;
     if (this.rolling) return "ROLLING...";
@@ -910,6 +1155,8 @@ export class TableScene extends Phaser.Scene {
     // Status line (shrinks long messages to fit)
     this.statusText.setText(this.statusLine(s)).setScale(1);
     if (this.statusText.width > SIDE_W - 30) this.statusText.setScale((SIDE_W - 30) / this.statusText.width);
+
+    this.renderScreens();
 
     // Popup
     this.dim.setVisible(!!popup);
