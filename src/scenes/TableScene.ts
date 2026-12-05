@@ -480,6 +480,7 @@ export class TableScene extends Phaser.Scene {
 
   private goTitle() {
     this.screen = "title";
+    window.dispatchEvent(new CustomEvent("afterhours:menu"));
     this.refresh();
   }
 
@@ -601,6 +602,22 @@ export class TableScene extends Phaser.Scene {
     this.seen = null;
     this.save();
     this.refresh();
+    window.dispatchEvent(new CustomEvent("afterhours:gamestart"));
+  }
+
+  /**
+   * Tell the page a game just ended, with the final standings.
+   * The website's Hall of Fame overlay (public/hall-of-fame.js) listens for this.
+   */
+  private announceGameOver() {
+    const g = this.match;
+    const s = g.state;
+    const standings = s.players
+      .map((p, i) => ({ initials: p.initials, points: g.points(i), tokens: p.tokens, high: g.highest(i), winner: s.winners.includes(i) }))
+      .sort((a, b) => b.points - a.points || b.tokens - a.tokens || b.high - a.high);
+    window.dispatchEvent(
+      new CustomEvent("afterhours:gameover", { detail: { players: s.players.length, rounds: s.round, standings } }),
+    );
   }
 
   private loadSave(): GameState | null {
@@ -628,10 +645,14 @@ export class TableScene extends Phaser.Scene {
   /** Run one game action, save, then redraw (tumbling the dice first if it rolled). */
   private run(action: () => void, roll = false) {
     if (this.rolling || this.editor?.active) return;
+    const wasOver = this.match.state.phase === "end";
     action();
     this.save();
-    if (roll && this.match.state.dice.length) this.rollDice();
+    const rolled = roll && this.match.state.dice.length > 0;
+    if (rolled) this.rollDice();
     else this.refresh();
+    // Wait for the dice to stop tumbling so the overlay arrives with the game-over screen.
+    if (!wasOver && this.match.state.phase === "end") this.time.delayedCall(rolled ? 700 : 0, () => this.announceGameOver());
   }
 
   private rollDice() {
@@ -937,6 +958,7 @@ export class TableScene extends Phaser.Scene {
     this.announce = null;
     this.seen = null;
     this.refresh();
+    window.dispatchEvent(new CustomEvent("afterhours:gamestart"));
   }
 
   private statusLine(s: GameState): string {
