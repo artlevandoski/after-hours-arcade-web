@@ -26,3 +26,21 @@ game.registry.set("layout", layout);
 
 // Handy for debugging in the browser console: window.aha.game, window.aha.layout
 (window as unknown as { aha: object }).aha = { game, layout };
+
+// Keep a copy on the device so the published game opens with no internet.
+// Not in `npm run dev` (it would serve stale files while you work). Needs https.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
+
+// Keep the tablet screen from dimming/locking during a game (where the browser allows it).
+// Browsers only allow this after a tap, and drop it when the app is in the background.
+type WakeLockNav = Navigator & { wakeLock?: { request(type: "screen"): Promise<{ released: boolean }> } };
+let wake: { released: boolean } | null = null;
+const keepAwake = () => {
+  const nav = navigator as WakeLockNav;
+  if (!nav.wakeLock || document.visibilityState !== "visible" || (wake && !wake.released)) return;
+  nav.wakeLock.request("screen").then((w) => (wake = w)).catch(() => {});
+};
+window.addEventListener("pointerup", keepAwake);
+document.addEventListener("visibilitychange", keepAwake);

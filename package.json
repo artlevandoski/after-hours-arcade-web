@@ -11,7 +11,9 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "art": "node scripts/optimize-art.mjs"
+    "art": "node scripts/optimize-art.mjs",
+    "icons": "node scripts/make-icons.mjs",
+    "preview:lan": "vite preview --host"
   },
   "dependencies": {
     "phaser": "^4.2.1"
