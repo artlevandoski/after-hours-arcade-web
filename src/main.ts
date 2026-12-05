@@ -44,3 +44,36 @@ const keepAwake = () => {
 };
 window.addEventListener("pointerup", keepAwake);
 document.addEventListener("visibilitychange", keepAwake);
+
+// Tablets and phones: go full screen on the first tap, hiding Safari's address bar and tabs.
+// Browsers only allow this from a tap. iPad Safari supports it; iPhone Safari doesn't
+// (there, "Add to Home Screen" is the way to get full screen).
+// The whole page goes full screen (not just the canvas) so the website's overlays stay visible.
+// If a player leaves full screen on purpose, we don't force it back until the next game or menu.
+type FsDoc = Document & { webkitFullscreenElement?: Element | null };
+type FsEl = HTMLElement & { webkitRequestFullscreen?: () => void };
+const fsDoc = document as FsDoc;
+const isFullscreen = () => !!(fsDoc.fullscreenElement || fsDoc.webkitFullscreenElement);
+const installedApp = matchMedia("(display-mode: fullscreen), (display-mode: standalone)").matches;
+const touchDevice = matchMedia("(pointer: coarse)").matches;
+let autoFullscreen = touchDevice && !installedApp;
+
+const goFullscreen = () => {
+  if (!autoFullscreen || isFullscreen()) return;
+  const el = document.documentElement as FsEl;
+  try {
+    if (el.requestFullscreen) el.requestFullscreen({ navigationUI: "hide" }).catch(() => {});
+    else el.webkitRequestFullscreen?.();
+  } catch {
+    /* not supported here (e.g. iPhone Safari) */
+  }
+};
+const onFullscreenChange = () => {
+  if (!isFullscreen()) autoFullscreen = false; // the player chose to leave
+};
+window.addEventListener("pointerup", goFullscreen);
+document.addEventListener("fullscreenchange", onFullscreenChange);
+document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+for (const ev of ["afterhours:gamestart", "afterhours:menu"]) {
+  window.addEventListener(ev, () => (autoFullscreen = touchDevice && !installedApp));
+}
