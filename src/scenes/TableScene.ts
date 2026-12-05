@@ -459,8 +459,8 @@ export class TableScene extends Phaser.Scene {
     // The art still shows "Change Machine: Take 3 tokens" as an action. Tokens only come from
     // LANDING on one, so cover that line until the art is updated.
     const patchBox = this.add.graphics();
-    patchBox.fillStyle(0x201a31, 1).fillRect(690, 478, 515, 86);
-    const patchText = this.add.text(698, 484, "Land on one by moving: +3 tokens.\nThe only way to get more tokens.", {
+    patchBox.fillStyle(0x17132b, 1).fillRect(690, 478, 515, 86);
+    const patchText = this.add.text(698, 484, "End your move on one: +3 tokens.\nYour turn ends there.", {
       fontFamily: FONT,
       fontSize: "27px",
       color: "#ffffff",

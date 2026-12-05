@@ -79,7 +79,7 @@ Ported from the Boardflight playtest build, which matches the "How to Play (upda
 
 - **Board**: 10x7 grid. Walkable squares are the outer ring plus the middle hallway (row 3). The Arcade Entrance is at (0,3). 8 cabinets, each 2 squares tall, all facing south: 4 in rows 1–2 (fronts on the middle hallway, backs on the top hallway) and 4 in rows 4–5 (fronts on the bottom hallway, backs on the middle hallway).
 - **Cabinet tiers**: Cheap ×4 (cost 1, 2 dice, house 2+d6, 1 pt), Standard ×3 (cost 2, 3 dice, house 6+d6, 2 pts), Premium ×1 (cost 3, 4 dice, house 9+d6, 3 pts). Positions and tiers are shuffled every game, separately from the cabinet art. House initials AAA–HHH are shuffled.
-- **Change machines**: 2 of the 4 corners, chosen at random. **Landing** on one by moving (not starting there) gives +3 tokens.
+- **Change machines**: 2 of the 4 corners, chosen at random. **Landing** on one by moving (not starting there) gives +3 tokens, and that ends your turn: no cabinet is next to a corner, so there is never anything to play from a change machine. Passing through one gives nothing.
 - **Setup**: each player rolls a d4; starting tokens = roll + 2. Lowest roll goes first; tied players re-roll. Turns go clockwise.
 - **Round 1**: everyone must Enter the Arcade (step onto the entrance) and may not end their move on the entrance while others still need to enter.
 - **Turn**: roll 1 die and move up to that many squares (orthogonal; you can pass through but not stop on other players). Or act from where you stand without moving. Then face a cabinet and do one thing:
