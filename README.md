@@ -1,4 +1,5 @@
 <img width="1920" height="1080" alt="After_Hours_Arcade_Hero_1920x1080" src="https://github.com/user-attachments/assets/504391ee-17f0-4246-92eb-9afa4f78d876" />
+<<<<<<< HEAD
 
 # After Hours Arcade: Web Edition
 
@@ -39,3 +40,5 @@ After saving, commit the layout files in Sourcetree.
 ## More
 
 See `CLAUDE.md` for the rules, project structure and roadmap.
+=======
+>>>>>>> 6e52ae14af8034f5f661d73688ede6587f0d9ea0
