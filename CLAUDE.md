@@ -11,6 +11,16 @@ Goals:
 - One shared, front-facing screen layout. Everyone sees the same view; nothing is rotated toward table sides.
 - Anyone can create a room and invite their own friends with a link or code. Arthur doesn't need to be involved.
 
+## Folders
+
+| Folder | What it is |
+|---|---|
+| `G:\Projects\after-hours-arcade-web` | This repo: the web game. GitHub: `artlevandoski/after-hours-arcade` |
+| `G:\Projects\after-hours-arcade-website` | The website that hosts it (Cloudflare Worker `afterhoursarcade`): welcome page, Hall of Fame, and a copy of `dist/` in `site/play/`. Not in Git |
+| `C:\Dropbox\AI Projects\After Hours Arcade (web)` | Notes: decisions, multiplayer plan, publishing steps, wrap-up notes in `inbox/` |
+
+The digital (Board, board.fun) version doesn't have a code folder yet. That version and the cardboard game are separate projects with their own Dropbox folders and chats.
+
 ## Working with Arthur
 
 - Arthur is a developer and graphic designer. He arranges the screen himself with the in-game layout editor, so describe changes in visual terms.
@@ -28,13 +38,15 @@ Goals:
 | `npm test` | Run the rules engine tests (plays 300 random games to the end) |
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | Production build into `dist/` (what gets published) |
+| `npm run preview:lan` | Serve the finished build on the home Wi-Fi |
+| `npm run icons` | Rebuild the app icons |
 | `npm run art` | Re-optimize artwork from `art-source/` into `public/assets/` |
 
 ## Tech stack
 
 - **Phaser 4** (2D game framework), **Vite** (dev server and build), **TypeScript**
 - **Vitest** for tests. **sharp** for the art pipeline.
-- Planned for online play: **Cloudflare Durable Objects** (one per game room, via the `partyserver` library), with the client on **Cloudflare Pages**. Rooms hibernate when idle. The rules engine is pure TypeScript so it runs unchanged on the server.
+- Planned for online play: **Cloudflare Durable Objects** (one per game room, via the `partyserver` library), at the same address as the live site. Rooms hibernate when idle. The rules engine is pure TypeScript so it runs unchanged on the server.
 
 ## Folder map
 
@@ -108,7 +120,7 @@ Settled: scoring is 1/2/3 by tier; tokens only come from landing on change machi
 - [x] **Phase 1: Layout.** Both layouts arranged. Title screen (`title-2-to-4` art; tapping a player count also unlocks iPhone audio), initials entry (on-screen keyboard + real keyboard, remembers last initials, no duplicates), How to Play (from the title or the in-game "?" button), high score / out of order popups, game-over screen. Still to do: Arthur places the new pieces (title, initials, rules, help, popup) in the square layout; update the How to Play art (Change Machine box). `after-hours-arcade-title-screen.webp` (PLAYER 1-4 buttons) is unused, probably for online seat choice.
 - [x] **Phase 2: Playable on one screen.** Done as pass-and-play with auto-save. Remaining polish after device testing. Wire TableScene to the real `Game`: tap the dice/ROLL, tap highlighted squares to move, action buttons from `currentActions()` / `destinationActions()`, confirm dialogs, dice roll animation, sounds (`dice-roll`, `tokens-received`, `machine-unplugged`, `new-high-score`), round/guard animations, game-over results. Pass-and-play on one device first.
 - [ ] **Phase 3: Online.** Cloudflare Worker + Durable Object room (partyserver) running `Game` on the server. Create/join room by code or link, seat and robot selection, server-side dice, broadcast state after each action, **automatic reconnect to your seat** (phones drop the connection when they sleep or switch apps), host leaves/rejoins, idle room cleanup.
-- [ ] **Phase 4: Publish.** Cloudflare Pages for the client, Workers for rooms, custom domain, "Add to Home Screen" icon/manifest, basic analytics on games played.
+- [ ] **Phase 4: Publish.** Pass-and-play is live at https://afterhoursarcade.totgu.com (game at `/play/`), with a home screen icon, an offline copy and a Hall of Fame (`public/hall-of-fame.js`, plus `afterhours:*` events in TableScene). Arthur played it on an iPad and it played fine. Still to do: add online play to the live site; maybe basic analytics on games played. Publishing steps are in the website folder's README.
 
 ## Device notes
 

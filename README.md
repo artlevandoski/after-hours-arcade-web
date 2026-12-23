@@ -2,7 +2,9 @@
 
 # After Hours Arcade: Web Edition
 
-The online version of After Hours Arcade, built with Phaser, Vite and TypeScript.
+The web version of After Hours Arcade, a competitive game for 2 to 4 players set in a '90s mall arcade after closing. Built with Phaser, Vite and TypeScript.
+
+Play it at https://afterhoursarcade.totgu.com. It's pass-and-play on one device for now. Online multiplayer is planned.
 
 ## Run it
 
